@@ -1,215 +1,376 @@
+"""Build the editable final presentation using only saved experimental results."""
+from io import BytesIO
 from pathlib import Path
 import json
 import pandas as pd
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION
-from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION, XL_TICK_LABEL_POSITION
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR, MSO_AUTO_SIZE
 from pptx.chart.data import CategoryChartData
 from pptx.oxml.xmlchemy import OxmlElement
-from media import OUT, ROOT, NAMES
+from media import OUT, ROOT, NAMES, choose, still, read_trace, DURATION
 from sim import CFG, SCENES
 
-prs = Presentation()
-prs.slide_width,prs.slide_height = Inches(13.3333), Inches(7.5)
-navy, teal, blue, gray, pale = "15314A","007A72","376AAC","53697B","E9F2F1"
-notes = []
+prs=Presentation()
+prs.slide_width,prs.slide_height=Inches(13.3333), Inches(7.5)
+BLUE, INK, GRAY, LIGHT, RULE, WHITE="2B50D9","131922","405068","EDF2FF","B5C4DF","FFFFFF"
+notes=[]
+I=Inches
 
 
-def color(s):
-    return RGBColor.from_string(s)
+def rgb(h):
+    return RGBColor.from_string(h)
 
 
-def paint(run,size,bold=False,ink=navy):
-    run.font.name = "맑은 고딕"
-    run.font.size,run.font.bold,run.font.color.rgb = Pt(size),bold,color(ink)
-    prop = run._r.get_or_add_rPr()
+def shape(s,x,y,w,h,fill,kind=MSO_SHAPE.RECTANGLE):
+    obj=s.shapes.add_shape(kind,I(x),I(y),I(w),I(h))
+    obj.fill.solid()
+    obj.fill.fore_color.rgb=rgb(fill)
+    obj.line.fill.background()
+    obj.shadow.inherit=False
+    if kind==MSO_SHAPE.ROUNDED_RECTANGLE:
+        obj.adjustments[0]=.035
+    return obj
+
+
+def line(s,x1,y1,x2,y2,fill=RULE,weight=1):
+    obj=s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT,I(x1),I(y1),I(x2),I(y2))
+    obj.line.color.rgb=rgb(fill)
+    obj.line.width=Pt(weight)
+    obj.shadow.inherit=False
+    return obj
+
+
+def font(run,size,bold=False,ink=INK):
+    run.font.name="맑은 고딕"
+    run.font.size=Pt(size)
+    run.font.bold=bold
+    run.font.color.rgb=rgb(ink)
+    prop=run._r.get_or_add_rPr()
     prop.set("lang","ko-KR")
-    ea = OxmlElement("a:ea")
+    ea=OxmlElement("a:ea")
     ea.set("typeface","맑은 고딕")
     prop.append(ea)
 
 
-def box(s,x,y,w,h,msg,size=18,bold=False,ink=navy,fill=None):
-    shape = s.shapes.add_textbox(*map(Inches,(x,y,w,h)))
-    tf = shape.text_frame
-    tf.word_wrap = True
-    tf.margin_left,tf.margin_right = Inches(.07), Inches(.07)
-    tf.margin_top = Inches(.03)
-    if fill:
-        shape.fill.solid()
-        shape.fill.fore_color.rgb = color(fill)
-    for i,line in enumerate(msg.split("\n")):
-        p = tf.paragraphs[0] if not i else tf.add_paragraph()
-        run = p.add_run()
-        run.text=line
-        paint(run,size,bold,ink)
-    return shape
+def label(s,x,y,w,h,text,size=22,ink=INK,bold=False,align="left"):
+    obj=s.shapes.add_textbox(I(x),I(y),I(w),I(h))
+    tf=obj.text_frame
+    tf.auto_size=MSO_AUTO_SIZE.NONE
+    tf.word_wrap=False
+    tf.margin_left=tf.margin_right=tf.margin_top=tf.margin_bottom=0
+    tf.vertical_anchor=MSO_ANCHOR.MIDDLE
+    for i,t in enumerate(str(text).split("\n")):
+        p=tf.paragraphs[0] if i==0 else tf.add_paragraph()
+        p.alignment={"left":PP_ALIGN.LEFT,"center":PP_ALIGN.CENTER,"right":PP_ALIGN.RIGHT}[align]
+        r=p.add_run()
+        r.text=t
+        font(r,size,bold,ink)
+    return obj
 
 
-def slide(section,title,sub):
-    s = prs.slides.add_slide(prs.slide_layouts[6])
-    n = len(prs.slides)
-    box(s,.65,.30,12,.36,section,14,True,teal)
-    box(s,.62,.83,12.2,.76,title,32,True)
-    box(s,.65,1.65,12,.62,sub,17,False,gray)
-    box(s,.65,7.02,11,.32,"강화학습 최종발표    /    엘리베이터 배차 실험",11,False,gray)
-    box(s,12,7.00,.75,.34,f"{n:02d}",12,True,teal)
+def new(title=None):
+    s=prs.slides.add_slide(prs.slide_layouts[6])
+    s.background.fill.solid()
+    s.background.fill.fore_color.rgb=rgb(BLUE)
+    shape(s,.17,.17,12.99,7.16,WHITE,MSO_SHAPE.ROUNDED_RECTANGLE)
+    if title:
+        label(s,.6,.32,12.12,.68,title,32,bold=True,align="center")
+        line(s,.65,1.13,12.68,1.13,"8799BA",1.15)
     return s
 
 
-def note(s,title,sec,cue,body):
-    content = f"## {len(notes)+1}. {title} ({sec}초)\n\n**화면 지시**  {cue}\n\n{body}"
-    notes.append((sec,content))
-    s.notes_slide.notes_text_frame.text = cue+"\n\n"+body
+def note(s,title,seconds,cue,body):
+    notes.append((seconds,title,cue,body))
+    s.notes_slide.notes_text_frame.text=cue+"\n\n"+body
 
 
-def table(s,headers,rows,top=2.45,height=3.35,widths=None):
-    tb=s.shapes.add_table(len(rows)+1,len(headers),Inches(.73),Inches(top),Inches(11.85),Inches(height)).table
-    if widths:
-        for c,w in zip(tb.columns,widths):
-            c.width=Inches(w)
+def dot(s,x,y,r,color):
+    return shape(s,x-r,y-r,2*r,2*r,color,MSO_SHAPE.OVAL)
+
+
+def human(s,x,feet,scale=1,ink=BLUE):
+    dot(s,x,feet-.40*scale,.062*scale,ink)
+    shape(s,x-.083*scale,feet-.312*scale,.166*scale,.197*scale,ink,MSO_SHAPE.ROUNDED_RECTANGLE)
+    for dx in [-.068,.015]:
+        shape(s,x+dx*scale,feet-.15*scale,.055*scale,.15*scale,ink)
+
+
+def building(s,x,y,w,h,positions,waiting,occupants=()):
+    # A floor is a landing between two shafts. Draw the floor slabs only in the lobby.
+    step=h/5
+    centers=[x+w*.20,x+w*.8]
+    cabw=w*.21
+    shape(s,x,y,w,h,"F4F7FC")
+    for cx in centers:
+        shape(s,cx-cabw*.57,y,cabw*1.14,h,"DFE6F3")
+        line(s,cx,y,cx,y+h,"ADBCD2",1.2)
+    for f in range(5):
+        fy=y+h-f*step
+        label(s,x-.57,fy-.55,.4,.4,str(f+1),19,GRAY,True,"center")
+        for a,b in [(x,centers[0]-cabw*.57),(centers[0]+cabw*.57,centers[1]-cabw*.57),(centers[1]+cabw*.57,x+w)]:
+            line(s,a,fy,b,fy,"71839D",2)
+    for xx in [x,x+w]:
+        line(s,xx,y,xx,y+h,"71839D",2)
+    line(s,x,y,x+w,y,"71839D",2)
+    for i,f in enumerate(positions):
+        fy=y+h-f*step
+        cx=centers[i]
+        shape(s,cx-cabw/2,fy-step*.80,cabw,step*.80,GRAY,MSO_SHAPE.ROUNDED_RECTANGLE)
+        shape(s,cx-cabw*.43,fy-step*.60,cabw*.86,step*.53,WHITE)
+        label(s,cx-.30,fy-step*.81,.60,step*.22,f"{i+1}호",11,WHITE,True,"center")
+        if i in occupants:
+            human(s,cx,fy-.07,step*.95,GRAY)
+    for f,count in waiting.items():
+        for i in range(count):
+            human(s,x+w/2+(i-(count-1)/2)*w*.061,y+h-f*step-.025,step*1.17)
+
+
+def table(s,headers,rows,top=1.77,height=4.68,widths=None,size=17):
+    widths=widths or [11.86/len(headers)]*len(headers)
+    obj=s.shapes.add_table(len(rows)+1,len(headers),I(.74),I(top),I(sum(widths)),I(height)).table
+    for c,w in zip(obj.columns,widths):
+        c.width=I(w)
     for i,row in enumerate([headers]+rows):
-        for j,val in enumerate(row):
-            cell=tb.cell(i,j)
+        for j,value in enumerate(row):
+            cell=obj.cell(i,j)
             cell.fill.solid()
-            cell.fill.fore_color.rgb=color(navy if i==0 else (pale if i%2 else "F7F9FA"))
+            cell.fill.fore_color.rgb=rgb(BLUE if i==0 else ("EFF3FC" if i%2 else "F9FAFD"))
             cell.vertical_anchor=MSO_ANCHOR.MIDDLE
+            cell.margin_left=cell.margin_right=I(.05)
+            cell.margin_top=cell.margin_bottom=0
             p=cell.text_frame.paragraphs[0]
             p.alignment=PP_ALIGN.CENTER
             r=p.add_run()
-            r.text=str(val)
-            paint(r,15 if len(headers)>4 else 17,i==0 or j==0,"FFFFFF" if i==0 else navy)
+            r.text=str(value)
+            font(r,size,i==0 or j==0,WHITE if i==0 else INK)
 
 
-def foot(s,msg):
-    box(s,.73,6.31,11.9,.6,msg,14,False,gray)
-
-
-def chart(s,cats,series,kind,x,y,w,h,legend=True):
+def chart(s,categories,series,kind,x,y,w,h,colors):
     data=CategoryChartData()
-    data.categories=cats
-    for name,vals in series:
-        data.add_series(name,list(vals))
-    c=s.shapes.add_chart(kind,*map(Inches,(x,y,w,h)),data).chart
-    c.has_legend=legend
-    if legend:
-        c.legend.position=XL_LEGEND_POSITION.BOTTOM
-        c.legend.include_in_layout=False
-        c.legend.font.size=Pt(13)
+    data.categories=categories
+    for name,values in series:
+        data.add_series(name,list(values))
+    c=s.shapes.add_chart(kind,I(x),I(y),I(w),I(h),data).chart
+    c.has_legend=True
+    c.legend.position=XL_LEGEND_POSITION.BOTTOM
+    c.legend.include_in_layout=False
+    c.legend.font.size=Pt(18)
+    c.legend.font.name="맑은 고딕"
     for ax in (c.category_axis,c.value_axis):
-        ax.tick_labels.font.size=Pt(12)
+        ax.tick_labels.font.size=Pt(17)
         ax.tick_labels.font.name="맑은 고딕"
-    for se,col in zip(c.series,["8495A5",blue,teal]):
+        ax.tick_labels.font.color.rgb=rgb(GRAY)
+        ax.format.line.color.rgb=rgb(RULE)
+    c.category_axis.tick_label_position=XL_TICK_LABEL_POSITION.LOW
+    c.value_axis.major_gridlines.format.line.color.rgb=rgb("DEE5F2")
+    for se,col in zip(c.series,colors):
         if kind==XL_CHART_TYPE.LINE:
-            se.format.line.color.rgb=color(col)
-            se.format.line.width=Pt(2.75)
+            se.format.line.color.rgb=rgb(col)
+            se.format.line.width=Pt(3)
         else:
             se.format.fill.solid()
-            se.format.fill.fore_color.rgb=color(col)
+            se.format.fill.fore_color.rgb=rgb(col)
+            se.format.line.fill.background()
     return c
 
 
 def main():
-    episodes=pd.read_csv(ROOT/"episodes.csv")
-    means=episodes.groupby(["scene","policy"]).mean(numeric_only=True)
-    diff=pd.read_csv(ROOT/"paired.csv").query("comparison=='L3-L0'").groupby("scene")
-    case=json.loads((OUT/"demo.json").read_text())
-    s=slide("연구 질문  /  효율과 장시간 대기","장기 대기 페널티는 급증 수요에서 P95를 줄였다",
-            "5층 건물에서 같은 승객 24명의 호출을 재생해 두 PPO와 가까운 호기 우선 배차를 비교했다.")
-    box(s,.8,2.65,6.6,1.20,"79.2 → 68.7초",46,True,teal)
-    box(s,.85,4.04,6.2,1.2,"무작위 급증의 기록별 P95 평균\nPPO A (λ=0) → PPO B (λ=3)",20)
-    box(s,7.45,2.83,5,2.5,"균등·출근형에서는 P95 증가\n\n가까운 호기 우선은 세 수요 모두에서 평균·P95·이동량이 가장 작았다.",21)
-    foot(s,"과목명 [강화학습]     팀명 [입력]     발표자·팀원 [입력]     |     수요별 30기록, PPO별 학습 시드 3개")
-    note(s,"연구 질문과 답",35,"왼쪽의 두 P95 수치를 가리킨다.","승객 스물네 명 중 오래 기다린 쪽을 보면 배차 정책의 차이가 드러납니다. 중간발표에서 저희는 장기 대기에 비용을 더하면 이 승객들의 대기가 줄어드는지 물었습니다. 급증 수요에서 P95는 79.2초에서 68.7초로 줄었습니다. 반면 균등 수요와 출근형에서는 늘었습니다. 어떤 배차 조건에서 나온 수치인지 먼저 보여드리겠습니다.")
-    s=slide("환경  /  관측과 행동","2초마다 두 호기의 목표층을 고른다","5층 · 2대 · 정원 각 3명 · 시작 위치 1층과 5층")
-    table(s,["결정 과정","시뮬레이터 규칙"],[
-        ["관측 42개","호기별 층·방향·목표·인원·하차 요청·운행 상태, 층·방향별 대기 수와 최장 대기"],
-        ["호기별 행동 6개","목표층 1–5층 또는 유지. 두 호기의 행동을 함께 선택"],
-        ["이동과 승하차","한 층 이동 2초, 문 개폐 2초. 목표층에서 하차 후 선착순 탑승"],
-        ["탑승객 우선","차내 요청 중 가장 가까운 층을 먼저 방문. 같은 층에서는 1호기부터 탑승 처리"]],height=3.55,widths=[2.3,9.55])
-    foot(s,"정책은 호출 전 미래 수요와 대기 승객의 개별 목적층을 볼 수 없다. 층 번호는 발표에서 1–5층으로 표시한다.")
-    note(s,"운행 환경",37,"표의 관측과 탑승객 우선 행을 가리킨다.","빈 차는 두 초마다 새 목표를 고르거나 기존 목표를 유지합니다. 현재 층의 대기 인원과 방향, 가장 오래 기다린 시간은 볼 수 있지만 탑승 전에는 승객의 개별 목적층을 모릅니다. 일단 승객이 타면 하차 요청을 보존하고 가장 가까운 목적층을 우선합니다. 두 차가 같은 층에 서도 같은 승객이 중복 탑승하지 않습니다. 이 제약은 다음 세 정책이 공유합니다.")
-    s=slide("배차 정책  /  목적함수","12초를 넘겨 더 기다린 시간에 비용을 붙였다","대기는 호출부터 탑승까지, 수송 완료는 목적층 하차 시점으로 정의했다.")
-    table(s,["정책","한 구간의 결정 또는 비용"],[
-        ["Nearest-car","기존 픽업 배정을 유지하고, 오래된 미배정 호출층부터 가장 가까운 빈 호기 배정"],
-        ["PPO A  ·  λ=0","승하차 직후 남은 대기 인원 × 2초"],
-        ["PPO B  ·  λ=1 또는 3","A 비용 + λ × 해당 구간에서 기준 12초를 넘어 기다린 승객·초"]],height=2.9,widths=[3,8.85])
-    box(s,.78,5.62,11.6,.64,"예  /  한 사람이 12초부터 14초까지 기다리면 A 비용은 2, λ=3의 B 비용은 8이다.",18,True,teal)
-    foot(s,"보상 = −비용. 학습은 공통으로 보상을 50으로 나누고 γ=0.99를 적용했다. 평가에는 비할인 대기 초를 사용했다.")
-    note(s,"기준선과 보상",37,"12초부터 14초까지의 사례를 짚는다.","가까운 호기 우선 정책은 호출을 맡은 차가 있으면 그 배정을 유지합니다. PPO A는 대기열에 남은 사람마다 매 구간의 경과 시간만큼 비용을 냅니다. B는 이미 열두 초를 넘긴 부분에 가중치를 더합니다. 예를 들어 열두 초부터 십사 초까지 한 사람이 기다리면 A 비용은 이, 가중치 삼인 B 비용은 팔입니다. 이 보상을 제외한 조건을 맞춰 학습했습니다.")
-    s=slide("학습과 검증  /  실험 설계","9개 PPO를 각각 32,768스텝 학습했다","왼쪽은 훈련 중 에피소드 보상 추이로, 각 λ의 학습 시드 3개를 평균했다.")
-    series=[]
-    for w in CFG["lambdas"]:
-        logs=[pd.read_csv(f"runs/lambda{w}_seed{seed}/progress.csv") for seed in CFG["seeds"]]
-        series.append((f"λ={w}",sum(l["rollout/ep_rew_mean"] for l in logs)/3))
-    curve=pd.DataFrame(dict(series),index=logs[0].index)
-    curve.insert(0,"steps",logs[0]["time/total_timesteps"])
-    curve.to_csv(OUT/"learning_curve.csv",index=False)
-    chart(s,[str(i) if i%4==0 or i==1 else " " for i in range(1,17)],series,XL_CHART_TYPE.LINE,.68,2.45,6.85,3.46)
-    box(s,.85,5.92,6.8,.35,"가로  업데이트(회, 1회=2,048스텝)    세로  원보상 합",13)
-    box(s,7.72,2.49,4.85,3.6,"공통 MLP 128–128 · ReLU\n정책 출력 6+6개, 가치 출력 1개\n\n균등 / 출근형 / 무작위 급증\n모두 기록당 24명, 호출은 0–118초\n\n검증 각 8기록 → λ 선택\n최종 평가 각 30개 새 기록",18)
-    foot(s,"학습률 3×10⁻⁴ · 배치 64 · rollout 16환경×128 · 업데이트당 4 epoch. λ에 따라 원보상 단위 비용이 달라진다.")
-    note(s,"실험 설계와 검증",48,"왼쪽 곡선의 가로축과 오른쪽 검증·평가 분리를 가리킨다.","각 가중치에서 세 번 독립적으로 학습했습니다. 상태를 공통 은닉층 두 개에 통과시킨 후 두 차의 행동 분포와 상태 가치를 출력합니다. 왼쪽은 학습 중 보상이고 가중치마다 비용이 달라서 선의 높이로 배차 성능을 비교할 수 없습니다. 균등 수요는 층을 고르게 뽑고, 출근형은 호출의 약 팔십 퍼센트를 일층 출발로 만들었습니다. 급증은 스물네 명 중 열여섯 명을 무작위로 뽑은 열여섯 초 구간에 모았습니다. 검증 기록으로 가중치를 정한 뒤 세 정책에 같은 평가 호출을 재생했습니다.")
-    s=slide("최종 평가  /  긴 대기","급증에서 B의 P95는 10.4초 줄었다","세로축은 기록별 대기시간 95백분위(초). 낮을수록 긴 대기가 짧다.")
-    c=chart(s,list(NAMES.values()),[(lab,[means.loc[(sc,k),"p95"] for sc in SCENES]) for k,lab in [("Near","Nearest-car"),("L0","PPO A"),("L3","PPO B")]],XL_CHART_TYPE.COLUMN_CLUSTERED,.72,2.35,11.8,3.70)
-    plot=c.plots[0]
-    plot.has_data_labels=True
-    plot.data_labels.number_format="0.0"
-    plot.data_labels.position=XL_LABEL_POSITION.OUTSIDE_END
-    plot.data_labels.font.size=Pt(14)
+    df=pd.read_csv(ROOT/"episodes.csv")
+    means=df.groupby(["scene","policy"]).mean(numeric_only=True)
+    records=json.loads((ROOT/"calls.json").read_text())
+    delta=pd.read_csv(ROOT/"paired.csv").query("comparison=='L3-L0'")
+    selected=json.loads(Path("results/validation/selection.json").read_text())["policy"]
+    assert selected=="L3"
+    s=new()
+    label(s,1.37,1.00,9,.50,"강화학습  ·  기말 프로젝트",22,GRAY,True)
+    line(s,1.39,1.82,2.36,1.82,BLUE,5)
+    label(s,1.32,2.10,11.5,.98,"엘리베이터 배차의",54,INK,True)
+    label(s,1.32,3.12,11.5,1.02,"대기시간과 공정성",56,BLUE,True)
+    label(s,1.39,4.64,11.5,.55,"장시간 대기 페널티를 더하면 누가 덜 기다릴까?",25)
+    label(s,1.40,6.22,10,.44,"팀명 [입력]     ·     발표자 및 팀원 [입력]",17,GRAY)
+    note(s,"엘리베이터 배차의 대기시간과 공정성",22,"연구 질문을 던진 뒤 2장으로 넘긴다.","안녕하세요. 저희는 엘리베이터를 기다리는 사람 가운데, 유독 오래 기다리는 사람에게 관심을 가졌습니다. 그 사람의 대기를 배차 정책이 더 비싸게 여기도록 학습시키면 어떤 일이 생길까요? 먼저 같은 승객의 호출을 두 번 재생해 보겠습니다.")
+    title="4층 승객의 26초와 2초"
+    s=new(title)
+    case,traces,rows=choose()
+    poster=BytesIO()
+    still(case,traces,rows,39).save(poster,format="PNG")
+    poster.seek(0)
+    movie=s.shapes.add_movie(str(OUT/"demo.mp4"),I(1.47),I(1.28),I(10.40),I(5.85),poster_frame_image=poster,mime_type="video/mp4")
+    # PowerPoint starts the embedded movie when the slide appears.
+    for cond in s._element.xpath(".//p:video/p:cMediaNode/p:cTn/p:stCondLst/p:cond"):
+        cond.set("delay","0")
+    note(s,title,48,f"슬라이드 쇼에서 자동 재생되는 {int(DURATION)}초 영상을 본다. 멈춰 있으면 영상을 클릭한다.","가운데 시계가 36초가 되면 양쪽 4층에 파란 사람이 나타납니다. 같은 사람이 같은 시각에 누른 호출입니다. 오른쪽을 보시면 객실이 도착해서 곧바로 이 사람을 태웁니다. 이제 왼쪽을 봐 주세요. 다른 승객들은 움직이는데 이 사람은 계속 같은 자리에 서 있습니다. 왼쪽 객실에 들어간 시각은 62초입니다. 이렇게 차이가 큰 승객을 골라 보여드렸습니다. 전체 승객에게도 같은 효과가 있었는지는 뒤에서 확인하겠습니다.")
+    title="5층 건물과 두 대의 엘리베이터"
+    s=new(title)
+    building(s,1.38,1.85,5.48,4.69,[0,4],{3:1})
+    for j,(key,msg) in enumerate([("2초마다 배차","각 호기의 목표층 선택 또는 유지"),("객실 정원 3명","탑승 후에는 하차 요청 우선"),("탑승 전 목적층 비공개","정책은 층별 대기 인원과 시간을 관측")]):
+        y=2.05+j*1.43
+        label(s,7.55,y,5.03,.53,key,27,BLUE,True)
+        label(s,7.55,y+.63,5.03,.42,msg,17)
+    note(s,title,33,"파란 승객에서 출발해 양쪽 객실을 가리킨다.","이 건물에서 정책이 정하는 건 빈 차가 다음에 어디로 갈지입니다. 4층에 사람이 있다는 건 알지만, 그 사람이 3층으로 가고 싶다는 건 타기 전까지 모릅니다. 한 층을 가는 데 2초가 걸리고 문을 열고 닫는 데도 2초가 듭니다. 사람이 타면 하차 요청부터 처리합니다. 영상의 두 정책은 이 규칙을 똑같이 지켰습니다. 달랐던 건 기다리는 시간을 계산하는 방식입니다.")
+    title="12초를 기준으로 갈리는 두 보상"
+    s=new(title)
+    x0,xm,xe=2.02,6.43,10.84
+    y0,ym,ya,yb=6.13,5.38,4.63,2.38
+    label(s,1.04,1.47,7,.48,"한 승객의 누적 대기 비용",22,GRAY)
+    line(s,x0,2.10,x0,y0,GRAY,1.4)
+    line(s,x0,y0,xe+.42,y0,GRAY,1.4)
+    line(s,xm,2.32,xm,y0,RULE,1)
+    for x,t in [(x0,"0초"),(xm,"12초"),(xe,"24초")]:
+        label(s,x-.55,6.23,1.1,.43,t,20,GRAY,align="center")
+    line(s,x0,y0,xm,ym,"526789",4)
+    line(s,xm,ym,xe,ya,"526789",4)
+    line(s,xm,ym,xe,yb,BLUE,5)
+    dot(s,xm,ym,.09,BLUE)
+    for x,y,txt,ink in [(xe,yb,"B   60",BLUE),(xe,ya,"A   24",GRAY)]:
+        dot(s,x,y,.085,ink)
+        label(s,x+.16,y-.25,1.67,.51,txt,24,ink,True)
+    label(s,3.4,2.18,3.25,.62,"12초까지 같은 비용",23,GRAY,True)
+    label(s,6.80,1.76,4.15,.62,"B는 이후 1초당 4배",28,BLUE,True)
+    note(s,title,36,"12초에서 두 선이 갈라지는 지점을 짚는다.","가로축은 한 사람이 기다린 시간입니다. 처음 12초 동안은 두 정책이 같은 비용을 매깁니다. 그다음부터 오른쪽 파란 선이 가팔라집니다. B는 그 승객이 더 기다리는 1초를 기존의 네 배로 셉니다. 이 비용에 음수를 붙인 값이 학습 보상입니다. 이렇게 오래된 호출에 더 무게를 주면 수요가 몰릴 때 도움이 될지, 서로 다른 세 상황에서 확인했습니다.")
+    title="같은 24명, 서로 다른 세 호출 패턴"
+    s=new(title)
+    for i,(sc,desc) in enumerate([("uniform","여러 층에서 고르게"),("commute","1층 출발에 집중"),("surge","짧은 시간에 집중")]):
+        x=.91+i*4.10
+        label(s,x,1.66,3.34,.56,NAMES[sc],29,BLUE,True)
+        label(s,x,2.32,3.8,.48,desc,20)
+        row=next(r for r in records if r["scene"]==sc)
+        gx=x+.44
+        for f in range(5):
+            yy=5.70-.48*f
+            label(s,x-.02,yy-.15,.37,.28,str(f+1),14,GRAY,align="center")
+            line(s,gx,yy,gx+3.04,yy,"D1DBED",1)
+        used={}
+        for _,t,src,_ in row["rows"]:
+            key=(src,t)
+            count=used.get(key,0)
+            used[key]=count+1
+            dot(s,gx+3.04*t/118,5.70-.48*src-.12*count,.067,BLUE)
+        label(s,gx-.12,5.93,.67,.39,"0초",15,GRAY)
+        label(s,gx+2.27,5.93,.96,.39,"118초",15,GRAY,align="right")
+    label(s,.92,6.63,11.5,.31,"점 하나는 호출 한 건     ·     가로는 호출 시각, 세로는 출발층",16,GRAY)
+    note(s,title,33,"왼쪽부터 각 패널에서 점이 어디에 모였는지 짚는다.","점 하나가 승객 한 명의 호출입니다. 시간은 오른쪽으로 흐르고 높이는 출발층입니다. 가운데 출근형에서는 아래쪽, 즉 1층에 점이 몰립니다. 오른쪽 급증에서는 층은 여러 곳인데 호출 시각이 한 구간에 몰립니다. 어느 정책이든 같은 점들을 같은 순서로 받습니다. 이 그림은 수요별 한 기록이고, 전체 평가는 각각 새로운 기록 서른 개로 했습니다.")
+    title="세 수요에서의 긴 대기시간"
+    s=new(title)
+    label(s,.95,1.43,11.6,.43,"대기시간 P95 (초)     ·     수요별 30기록 평균, PPO 3시드",18,GRAY)
+    c=chart(s,list(NAMES.values()),[(name,[means.loc[(sc,k),"p95"] for sc in SCENES]) for name,k in [("가까운 호기 우선","Near"),("PPO A","L0"),("PPO B","L3")]],XL_CHART_TYPE.COLUMN_CLUSTERED,.83,2.02,11.72,4.82,["99A7B9","6884C8",BLUE])
+    c.value_axis.minimum_scale=0
     c.value_axis.maximum_scale=100
-    foot(s,"막대는 수요별 30기록 평균. PPO는 동일 기록의 학습 시드 3개를 먼저 평균했다. 기록 간 차이의 표준편차는 다음 장에 표시했다.")
-    note(s,"수요별 P95",36,"회색 기준선과 급증의 파랑·초록 막대를 가리킨다.","회색은 가까운 호기 우선, 파랑은 A, 초록은 B입니다. 급증에서는 B가 A보다 10.4초 짧습니다. 출근형에서는 오히려 43.2초에서 47.6초로 늘었고 균등에서는 차이가 1초 미만입니다. 가까운 호기 우선은 가장 어려운 급증에서도 26.8초였습니다. 평균과 이동량도 같은 방향이었는지 이어서 보겠습니다.")
-    s=slide("대응 비교  /  B에서 A를 뺀 값","급증에서는 평균 대기와 이동량도 함께 줄었다","각 기록에서 두 정책의 차이를 계산했다. 음수는 B에서 감소했다는 뜻이다.")
-    def pm(series):
-        places=2 if series.name=="long" else 1
-        return f"{series.mean():+.{places}f} ± {series.std():.{places}f}"
-    table(s,["수요","Δ P95 (초)","Δ 평균 (초)","Δ 이동 (층)","Δ 12초 초과 (명)"],[
-        [NAMES[sc]]+[pm(diff.get_group(sc)[k]) for k in ["p95","mean","distance","long"]] for sc in SCENES],height=2.85)
-    box(s,.8,5.6,11.8,.6,"급증의 12초 초과 승객 수는 11.89명에서 11.84명으로 거의 같았다.",19,True,teal)
-    foot(s,"수요별 30개 대응 차이의 평균 ± 표본 표준편차. PPO는 기록별 시드 3개 평균. 12초 초과 인원은 기록당 24명 기준.")
-    note(s,"효율과 장기 대기",43,"급증 행을 따라 P95, 평균 대기, 이동량을 짚는다.","급증에서는 평균도 약 1.4초 줄고 이동량도 약 9.8층 줄었습니다. 예상했던 평균 대기나 이동량의 대가는 여기서는 관찰되지 않았습니다. 다만 열두 초를 넘긴 인원은 거의 같습니다. 더하기 빼기 기호 뒤는 기록 간 표준편차입니다. 실제로 B의 P95가 짧아진 급증 기록은 서른 개 중 열네 개였습니다. 다음 장에서 가장 오래 기다린 승객과 전체 승객의 격차도 보겠습니다.")
-    s=slide("승객 분포  /  무작위 급증","B의 최대 대기는 줄고 Gini는 소폭 올랐다","최대 대기는 기록에서 가장 오래 기다린 승객 한 명을, Gini는 24명 전체의 상대적인 대기 격차를 본다.")
-    table(s,["정책","평균 대기 (초)","최대 대기 (초)","Gini (0–1)","이동 (층)","완료 (명/24명)"],[
-        [label]+[f"{means.loc[('surge',k),v]:.{precision}f}" for v,precision in [("mean",1),("maximum",1),("gini",3),("distance",1),("done",2)]]
-        for k,label in [("Near","Nearest-car"),("L0","PPO A"),("L3","PPO B")]],height=2.85)
-    box(s,.8,5.55,11.7,.65,"한 번의 긴 대기가 짧아져도 전체 승객 사이의 상대 격차가 작아진다고 단정하기 어렵다.",17,True,teal)
-    foot(s,"급증 수요 30기록 평균. PPO는 기록별 학습 시드 3개 평균. 미탑승자는 종료까지의 관측 대기를 사용했다.")
-    note(s,"급증에서의 분포와 완료",32,"최대 대기 열과 Gini 열을 차례로 가리킨다.","급증 기록에서 가장 오래 기다린 사람의 대기는 A의 약 백십육 초에서 B의 약 백구 초로 줄었습니다. 반면 스물네 명 사이의 상대적인 격차를 보여주는 지니계수는 조금 올랐습니다. 장기 대기 비용은 기준을 넘긴 시간에 붙고, 승객들 사이의 격차를 직접 줄이는 항은 없기 때문입니다. 따라서 P95 하나로 공정성이 전반적으로 좋아졌다고 말하기 어렵습니다. 가중치를 다르게 주었을 때도 살펴보겠습니다.")
-    s=slide("민감도  /  λ 선택","검증에서 선택한 λ=3의 효과는 수요에 따라 달랐다","검증 우선순위는 기록당 미탑승 인원, 동률이면 P95였다. 최종 평가 전에 λ=3을 확정했다.")
-    val=pd.read_csv("results/validation/episodes.csv")
-    table(s,["λ","검증 미탑승 (명)","검증 P95 (초)","평가 균등 P95","평가 출근 P95","평가 급증 P95"],[
-        [w,f"{val[val.policy==f'L{w}'].unboarded.mean():.2f}",f"{val[val.policy==f'L{w}'].p95.mean():.1f}"]+[f"{means.loc[(sc,'L'+str(w)),'p95']:.1f}" for sc in SCENES] for w in CFG["lambdas"]],height=2.8)
-    box(s,.8,5.54,12,.7,"급증 B의 시드별 P95    66.3초  /  53.8초  /  86.1초",21,True,teal)
-    foot(s,"검증 3수요×8기록, 평가 수요별 30기록. 표의 PPO 수치는 각 3시드 평균, 평가 P95 단위는 초. 후보는 양의 λ 두 개.")
-    note(s,"가중치와 시드",38,"검증 미탑승 열과 급증 시드별 수치를 가리킨다.","검증에서는 양의 가중치 후보 일과 삼 중에서 기록당 미탑승자가 더 적은 삼을 선택했습니다. 급증 평가에서 가중치 일의 P95는 80초로 A보다 조금 길었습니다. 가중치를 키울 때 성능이 일정하게 변한다고 보기는 어렵습니다. 선택한 B도 급증에서 학습 시드에 따라 53.8초부터 86.1초까지 차이가 났습니다. 이제 같은 호출의 실제 운행 장면을 보겠습니다.")
-    s=slide("동일 기록 재생  /  demo.mp4","같은 4층 승객의 대기는 26초와 2초였다","무작위 급증 · 기록 202019 · 학습 시드 11 · 승객 #8 · 4층에서 3층으로 이동")
-    table(s,["정책","호출","탑승","하차","대기"],[["PPO A","36초","62초","66초","26초"],["PPO B","36초","38초","42초","2초"]],height=2.45)
-    link=box(s,.78,5.37,6,.67,"▶  동일 호출 2D 영상 재생",23,True,teal)
-    link.click_action.hyperlink.address="demo.mp4"
-    foot(s,"시뮬레이션 30–70초 구간을 4배속으로 재생한다. 같은 폴더의 demo.mp4를 별도로 열 수 있다.")
-    note(s,"같은 승객 시연",40,"표를 짚은 뒤 demo.mp4를 재생한다(11초). 영상 종료 후 다음 문장을 이어 읽는다.","영상의 양쪽 시계와 호출은 같습니다. 승객 팔 번은 삼십육 초에 사층에서 삼층으로 가려고 호출합니다. 왼쪽 A는 육십이 초에 태우고 오른쪽 B는 삼십팔 초에 태웁니다. 이 승객에서는 스물네 초 차이가 납니다. 같은 기록에서 탑승 시각 차이가 큰 승객을 골랐으므로 이 장면을 전체 평균으로 해석할 수는 없습니다. 다음에는 B가 놓친 승객을 보겠습니다.")
-    s=slide("예외 분석  /  수송 완료","급증 기록 하나에서 B는 5층 승객 5명을 남겼다","기록 202028 · 학습 시드 37 · 480초 종료 · 수송 완료 19/24명")
-    table(s,["평가 전체","상한 도달 / 실행","미탑승 합계","차내 잔류","미탑승 누적 대기"],[
-        [lab,f"{int(g.cut.sum())} / {len(g)}",f"{int(g.unboarded.sum())}명",f"{int(g.onboard.sum())}명",f"{int(g.censored_wait.sum()):,}초"] for k,lab in [("Near","Nearest-car"),("L0","PPO A"),("L3","PPO B")] for g in [episodes[episodes.policy==k]]],height=2.55)
-    box(s,.8,5.24,12,.8,"마지막 24초 동안 두 차는 비어 있었고 1–3층에 머물렀다. 5층의 대기열은 5명 그대로였다.",17,True,teal)
-    foot(s,"상한에 걸린 실행도 포함했다. 미탑승 대기는 종료 시점까지 누적한 하한이다. 합계는 시드별 반복을 포함한다.")
-    note(s,"실패 로그와 집계",43,"마지막 24초의 운행 설명과 미탑승 누적 대기 열을 가리킨다.","급증에서 평균적으로 나아진 B도 특정 기록에서는 다섯 명을 끝까지 태우지 못했습니다. 승객 로그를 보면 다섯 명 모두 오층에서 기다렸습니다. 마지막 스물네 초에 두 차는 비어 있으면서 일층부터 삼층까지만 움직였습니다. 로그로 확인되는 원인은 그 시간에 차가 호출층에 도착하지 않은 것입니다. 왜 신경망이 이런 행동을 골랐는지는 추가 실험이 필요합니다. 전체 비교에는 이 승객들도 종료 시점까지의 대기시간으로 포함했습니다. 이 한계를 염두에 두고 결론을 말씀드리겠습니다.")
-    s=slide("결론  /  적용 범위","급증의 긴 대기는 완화됐지만 기준선이 앞섰다","평균, P95, 기준 초과 인원, 수송 완료를 함께 봐야 보상 변경의 효과를 설명할 수 있다.")
-    box(s,.82,2.63,3.18,2.55,"26.8초",35,True,teal)
-    box(s,.85,3.62,3.25,1.65,"급증 Nearest-car P95\n90기록 모두 수송 완료",17)
-    box(s,4.48,2.63,3.35,1.1,"−10.4초",35,True,blue)
-    box(s,4.51,3.62,3.52,1.7,"급증 B−A P95\n12초 초과 인원은 비슷",17)
-    box(s,8.41,2.63,3.48,1.1,"20 / 270",35,True)
-    box(s,8.44,3.62,3.65,1.7,"B의 종료 상한 도달 실행\n남은 승객의 대기는 하한",17)
-    foot(s,"5층·2대, 고정 수요량과 T=12초, 학습 시드 3개에서의 결과다. 임계시간·학습량·수요량 변화는 후속 검증 대상이다.")
-    note(s,"결론과 한계",32,"세 숫자를 왼쪽부터 가리키며 마무리한다.","이 환경에서 가장 짧은 대기와 가장 적은 이동량을 기록한 정책은 가까운 호기 우선이었습니다. PPO끼리 비교하면 급증 수요에서 장기 대기 페널티가 P95를 낮췄지만 기준 초과 인원은 비슷했고 일부 실행은 수송을 마치지 못했습니다. 다섯 층, 스물네 명, 열두 초 임계값과 이번 학습량에서 얻은 결론입니다. 다른 수요 강도와 더 긴 학습에서도 같은 경향이 유지되는지가 다음 질문입니다. 감사합니다.")
-    prs.save(OUT/"presentation.pptx")
-    total=sum(n for n,_ in notes)
-    (OUT/"script.md").write_text(f"# 엘리베이터 배차 최종발표 대본\n\n총 {len(notes)}장 · 발표시간 미지정 · 리허설 예상 {total//60}분 {total%60}초(영상 포함)\n\n"+"\n\n".join(t for _,t in notes)+"\n",encoding="utf8")
+    c.value_axis.major_unit=25
+    p=c.plots[0]
+    p.gap_width=72
+    p.has_data_labels=True
+    p.data_labels.position=XL_LABEL_POSITION.OUTSIDE_END
+    p.data_labels.font.size=Pt(18)
+    p.data_labels.font.bold=True
+    p.data_labels.number_format="0.0"
+    note(s,title,44,"오른쪽 세 막대를 먼저 비교하고, 나머지 두 수요로 시선을 옮긴다.","P95는 한 기록에서 승객의 약 95퍼센트가 이 시간 안에 탔다는 뜻입니다. 오른쪽 급증부터 보면 B의 긴 대기가 A보다 약 10초 짧습니다. 반면 균등에선 거의 같고 출근형에선 오히려 길어집니다. 회색은 기다리는 호출에 가까운 빈 차를 보내는 단순 규칙입니다. 세 경우 모두 회색 막대가 가장 낮습니다. 그렇다면 급증에서 B가 거둔 개선을 공정성의 개선이라고도 할 수 있을까요?")
+    title="덜 기다린 시간과 오래 기다린 사람 수"
+    s=new(title)
+    for x,name,a,b,unit in [(1.0,"대기시간 P95","79.2","68.7","초"),(7.0,"12초 넘게 기다린 승객","11.89","11.84","명")]:
+        shape(s,x,1.90,5.32,3.98,"F1F4FA",MSO_SHAPE.ROUNDED_RECTANGLE)
+        label(s,x+.35,2.21,4.7,.49,name,23,bold=True)
+        label(s,x+.40,3.04,1.98,.48,"PPO A",20,GRAY)
+        label(s,x+2.97,3.04,1.94,.48,"PPO B",20,BLUE,True)
+        label(s,x+.36,3.65,2.12,.93,a,40,GRAY,True)
+        label(s,x+2.21,3.77,.67,.55,"→",29,GRAY,align="center")
+        label(s,x+2.91,3.65,2.24,.93,b,40,BLUE,True)
+        label(s,x+.39,5.03,4.54,.39,f"기록당 평균 ({unit})",16,GRAY)
+    label(s,1.03,6.14,11.55,.49,"무작위 급증   ·   기록당 승객 24명   ·   30기록, PPO 3시드",18,GRAY)
+    note(s,title,37,"왼쪽에서 오른쪽으로 시선을 옮기며 시간과 인원을 구분한다.","왼쪽은 긴 대기가 얼마나 길었는지, 오른쪽은 기준을 넘긴 사람이 몇 명인지를 보여줍니다. 급증에서 긴 대기는 짧아졌지만 열두 초를 넘긴 사람은 여전히 열두 명쯤입니다. 승객 사이 대기 격차를 보는 지니계수도 조금 올랐습니다. 급증 기록 서른 개 중 실제로 P95가 줄어든 기록은 열네 개였습니다. 평균만 보면 놓치기 쉬운 사례를 하나 더 보겠습니다.")
+    title="5층에 남은 다섯 명"
+    s=new(title)
+    tr=read_trace(3,37,202028)
+    last=tr["frames"][-1]
+    assert last[:2]==[0,0] and last[6:]==[0,0,5]
+    building(s,1.44,1.77,6.24,4.76,last[:2],{4:5})
+    label(s,8.32,2.07,4.4,.50,"종료 시각",21,GRAY)
+    label(s,8.25,2.55,4.55,1.05,"480초",50,BLUE,True)
+    label(s,8.32,4.14,4.48,1.24,"두 객실은 1층\n5층 승객은 대기 중",23,bold=True)
+    label(s,8.32,6.24,4.4,.37,"급증 · PPO B · 기록 202028 · 시드 37",14,GRAY)
+    note(s,title,38,"5층의 파란 다섯 사람과 1층의 빈 객실 두 대를 차례로 짚는다.","화면은 급증 기록 하나가 끝난 순간입니다. 위에 보이는 다섯 사람은 모두 5층에서 호출했고, 두 객실은 아래쪽 1층에서 비어 있습니다. 마지막 24초 동안 두 차는 3층보다 위로 올라가지 않았습니다. 결국 스물네 명 중 열아홉 명만 수송했습니다. 이 다섯 사람도 종료 때까지의 대기를 지표에 넣었습니다. 실제로 탔다면 대기는 더 길었을 수 있습니다.")
+    title="장시간 대기 페널티의 효과와 한계"
+    s=new(title)
+    label(s,1.30,1.92,11.3,.59,"무작위 급증에서 PPO B의 P95",27,bold=True)
+    label(s,1.21,2.66,10.9,1.41,"10.4초 감소",67,BLUE,True)
+    line(s,1.35,4.52,11.9,4.52,RULE,1)
+    label(s,1.35,4.89,10.9,.59,"평균 대기 1.38초 감소     ·     총이동 9.82층 감소",24,bold=True)
+    label(s,1.35,5.86,11.05,.67,"세 수요 모두 평균 대기와 P95가 가장 짧은 정책은 가까운 호기 우선이었다.",19,GRAY)
+    note(s,title,32,"큰 숫자와 마지막 한 줄을 짚고 발표를 마친다.","처음에 보신 파란 승객에게는 보상 변경이 큰 차이를 만들었습니다. 전체 기록으로 보면 이점은 급증 수요에서 나타났고, 평균 대기와 이동량도 함께 줄었습니다. 그래도 모든 수요에서 가장 짧은 대기를 보인 건 가까운 빈 차를 보내는 단순 규칙이었습니다. 이번 다섯 층 실험의 결론은, 보상의 효과를 판단할 때 긴 대기시간과 끝내 타지 못한 승객을 함께 봐야 한다는 것입니다. 감사합니다.")
+    appendix(df,means,delta)
+    prs.save(OUT/"elevator-final.pptx")
+    seconds=sum(n[0] for n in notes[:9])
+    text=f"# 강화학습 최종발표 대본\n\n본문 9장, 부록 {len(notes)-9}장. 본문 리허설 예상 {seconds//60}분 {seconds%60}초(시연 영상 포함). 부록은 질의응답용이다.\n"
+    for i,(sec,title,cue,body) in enumerate(notes,1):
+        text+=f"\n## {i}. {title}\n\n{'질의응답' if i>9 else '발표'} 약 {sec}초 · {cue}\n\n{body}\n"
+    (OUT/"script.md").write_text(text,encoding="utf8")
+
+
+def appendix(df,means,delta):
+    title="부록  ·  PPO 학습과 검증 조건"
+    s=new(title)
+    table(s,["항목","공통 설정"],[
+        ["관측과 출력","42차원 관측 → 공유 MLP 128–128 (ReLU) → 정책 6+6, 가치 1"],
+        ["최적화","학습률 0.0003 · γ 0.99 · GAE λ 0.95 · 보상 배율 1/50"],
+        ["업데이트","16환경 × 128스텝 = rollout 2,048 · batch 64 · 4 epoch"],
+        ["학습량","λ 0·1·3 × 시드 11·23·37 × 32,768스텝 = 294,912스텝"],
+        ["검증과 평가","수요별 검증 8기록, 미사용 평가 30기록 · 각 기록 24명"],
+        ["종료","훈련 96스텝 · 평가 전원 하차 또는 480초"]],top=1.62,height=4.91,widths=[2.45,9.41])
+    note(s,title,26,"학습량이나 비교 조건 질문에 사용한다.","세 보상 조건에서 관측, 신경망, 학습량을 맞췄습니다. 같은 시드끼리는 같은 수요를 경험하게 했습니다. 정책과 가치가 두 은닉층을 공유하고 마지막 출력만 갈라집니다. 검증에서 대표 가중치를 고른 뒤 새로운 기록을 열어 평가했습니다.")
+    title="부록  ·  세 보상 조건의 학습 곡선"
+    s=new(title)
+    curve=pd.DataFrame()
+    for weight in CFG["lambdas"]:
+        logs=[pd.read_csv(f"runs/lambda{weight}_seed{seed}/progress.csv") for seed in CFG["seeds"]]
+        curve["steps"]=logs[0]["time/total_timesteps"]
+        curve[f"λ={weight}"]=sum(log["rollout/ep_rew_mean"] for log in logs)/len(logs)
+    curve.to_csv(OUT/"learning_curve.csv",index=False)
+    label(s,1,1.46,11.6,.43,"학습 중 에피소드 원보상 합   ·   조건별 시드 3개 평균",18,GRAY)
+    chart(s,[str(i) if i in [1,4,8,12,16] else " " for i in range(1,17)],[(f"λ = {w}",curve[f"λ={w}"]) for w in CFG["lambdas"]],XL_CHART_TYPE.LINE,.86,2.05,11.6,4.41,["768498","819DE2",BLUE])
+    label(s,.95,6.60,11.5,.35,"가로축은 업데이트 횟수이며 1회는 2,048스텝이다.",16,GRAY)
+    note(s,title,22,"평가 막대그래프와 이 곡선의 세로축이 다르다는 점을 설명한다.","이 선들은 훈련 중에 최근 에피소드에서 받은 원보상의 평균입니다. 가중치가 클수록 같은 대기에도 큰 비용이 붙습니다. 그래서 세 선의 높이만 비교해서 어느 모델이 승객을 빨리 태웠는지 판단할 수 없습니다.")
+    title="부록  ·  λ 후보와 검증 기록"
+    s=new(title)
+    val=pd.read_csv("results/validation/episodes.csv").groupby("policy").mean(numeric_only=True)
+    table(s,["λ","검증 미탑승 (명)","검증 P95 (초)","균등 P95","출근형 P95","급증 P95"],[
+        [w,f"{val.loc['L'+str(w),'unboarded']:.2f}",f"{val.loc['L'+str(w),'p95']:.1f}"]+
+        [f"{means.loc[(sc,'L'+str(w)),'p95']:.1f}" for sc in SCENES] for w in CFG["lambdas"]],top=2,height=2.72)
+    label(s,.83,1.43,11.6,.37,"검증 3수요 × 8기록   ·   오른쪽 세 열은 평가 P95 (초), 수요별 30기록 × 3시드",16,GRAY)
+    label(s,.89,5.11,11.52,.59,"선택 기준    양의 λ 중 검증 미탑승 인원 최소, 동률이면 P95 최소",21,BLUE,True)
+    label(s,.89,6.03,11.52,.47,"급증 B의 시드별 평가 P95     11번  66.3초      23번  53.8초      37번  86.1초",17,GRAY)
+    note(s,title,26,"가운데 검증 열에서 먼저 비교한 뒤 시드별 범위를 짚는다.","양의 가중치 두 개 중 미탑승 인원이 적은 쪽을 택하기로 미리 정했습니다. 그래서 가중치 삼이 대표 B가 됐습니다. 같은 B도 학습을 다시 시작한 시드에 따라 급증에서 P95가 54초 가까이 나오기도 하고 86초를 넘기도 했습니다.")
+    title="부록  ·  정책별 평가 지표"
+    s=new(title)
+    label(s,.86,1.34,11.74,.36,"수요별 30기록 평균 · PPO 3시드 · 대기는 초, 이동은 층, 완료는 24명 중 인원",16,GRAY)
+    rows=[]
+    for sc in SCENES:
+        for k,name in [("Near","가까운 호기"),("L0","PPO A"),("L3","PPO B")]:
+            r=means.loc[(sc,k)]
+            rows.append([NAMES[sc],name]+[f"{r[v]:.{n}f}" for v,n in [("mean",1),("p95",1),("maximum",1),("gini",3),("distance",1),("done",2)]])
+    table(s,["수요","정책","평균","P95","최대","Gini","이동","완료"],rows,top=1.87,height=4.92,size=15)
+    note(s,title,23,"요청받은 수요의 세 행을 함께 보여준다.","각 셀은 승객 스물네 명이 등장하는 기록을 먼저 요약한 뒤 여러 기록에 걸쳐 평균한 값입니다. 최대 대기도 각 기록의 최댓값을 평균했습니다. 완료 열에는 목적지에서 내린 승객만 셌습니다.")
+    title="부록  ·  같은 기록에서의 B와 A 차이"
+    s=new(title)
+    def pm(q,precision=1):
+        return f"{q.mean():+.{precision}f} ± {q.std():.{precision}f}"
+    table(s,["수요","P95 (초)","평균 대기 (초)","총이동 (층)","12초 초과 (명)"],[
+        [NAMES[sc]]+[pm(g[k],2 if k=="long" else 1) for k in ["p95","mean","distance","long"]]
+        for sc in SCENES for g in [delta[delta.scene==sc]]],top=2.14,height=3.19)
+    label(s,.87,5.82,11.56,.79,"B − A의 평균 ± 기록 간 표준편차\n수요별 30기록. 각 기록에서 학습 시드 3개를 먼저 평균했다.",18,GRAY)
+    note(s,title,22,"급증의 P95 차이와 표준편차를 가리킨다.","같은 호출 기록끼리 짝을 지어서 B에서 A의 값을 뺐습니다. 급증에서 평균 차이는 B가 유리한 쪽이지만 기록 사이의 변동이 큽니다. 모든 급증 상황에서 비슷한 차이가 난다고 보기는 어렵습니다.")
+    title="부록  ·  480초에 종료된 실행"
+    s=new(title)
+    rows=[]
+    for k,name in [("Near","가까운 호기"),("L0","PPO A"),("L1","PPO λ=1"),("L3","PPO B")]:
+        g=df[df.policy==k]
+        rows.append([name,f"{int(g.cut.sum())} / {len(g)}",int(g.unboarded.sum()),int(g.onboard.sum()),f"{int(g.censored_wait.sum()):,}"])
+    table(s,["정책","상한 도달 / 실행","미탑승 (명)","차내 잔류 (명)","미탑승 누적 대기 (초)"],rows,top=1.97,height=3.51,widths=[2.2,2.3,2.1,2.3,2.96],size=16)
+    label(s,.9,5.93,11.55,.45,"미탑승 승객은 종료 시각까지 관측한 대기로 집계했다.",19,GRAY)
+    note(s,title,22,"미탑승 인원과 누적 대기가 모두 합계라는 점을 설명한다.","가까운 호기 우선은 모든 기록의 수송을 끝냈습니다. B는 스무 번 상한에 도달해서 모두 서른일곱 명이 타지 못했습니다. 이 사람들을 제외하면 대기가 짧아 보이기 때문에, 저희는 종료할 때까지 기다린 시간을 포함했습니다.")
 
 
 if __name__=="__main__":

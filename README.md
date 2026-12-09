@@ -1,6 +1,8 @@
 # 장시간 대기 페널티는 어떤 수요에 도움이 되는가?
 
-한국어 최종발표 **11장 · 약 7분 1초(영상 포함)**. [편집용 PowerPoint](final/presentation.pptx)와 [시연 MP4](final/demo.mp4)를 같은 폴더에 두고 9장에서 영상을 재생한다. [발표 대본](final/script.md)은 PowerPoint 발표자 노트에도 수록했다. [PDF](final/presentation.pdf)와 [전체 렌더링](final/rendered/overview.jpg)으로 확인할 수 있다. 팀명·발표자는 표지에서 수정한다.
+한국어 최종발표 **본문 9장 · 부록 6장 · 약 5분 23초(영상 포함)**. [새 발표용 PowerPoint](final/elevator-final.pptx)의 2장에 23초짜리 [MP4](final/demo.mp4)를 내장했다. 슬라이드 쇼에서 자동 재생되며 영상만 따로 열 수도 있다. [페이지별 대본](final/script.md)과 발표자 노트에는 같은 원고를 담았다. 팀명·발표자는 표지에서 수정한다. [전체 렌더링 PDF](final/presentation.pdf) · [슬라이드 한눈에 보기](final/rendered/overview.jpg) · [탑승 시점 프레임 비교](final/rendered/video-comparison.jpg)
+
+파란 테두리와 흰 바탕, 중앙 제목, 얇은 구분선은 [지정한 Canva 템플릿](https://www.canva.com/ko_kr/templates/EAHEJyBPbO0/)의 구성을 참고했다. 도식·표·그래프는 PowerPoint에서 편집할 수 있다. 영상은 양쪽에서 같은 파란 승객을 추적하며 탑승 전후에는 공통 시계를 느리게 재생한다.
 
 ## 최종 평가
 
@@ -74,9 +76,9 @@ $python = ".\.venv\Scripts\python.exe"
 | results/test/paired.csv, paired_summary.csv | 동일 기록의 정책 차이 및 차이의 평균/표본 SD |
 | final/learning_curve.csv | 편집 가능한 PPT 학습곡선 원자료 |
 | final/demo.json, demo.mp4 | 시연 사례의 시각·승객·기록 ID, 1280×720 H.264 영상 |
-| final/presentation.pptx, presentation.pdf, script.md | 발표 원본, 검토용 PDF, 슬라이드별 대본 |
-| final/rendered/ | PowerPoint에서 렌더링한 11장, 전체 미리보기와 영상 검수 프레임 |
+| final/elevator-final.pptx, presentation.pdf, script.md | 발표 원본, 검토용 PDF, 슬라이드별 대본 |
+| final/rendered/ | PowerPoint에서 렌더링한 15장, 전체 미리보기와 영상 검수 프레임 |
 
 각 frames 행의 열 순서는 구간 끝의 두 호기 층, 구간에 적용된 두 목표층, 정책이 선택한 두 행동, 두 탑승 인원, 대기 인원이다. 대기 인원은 구간 끝 시각의 호출 공개까지 포함한다. frames[0]의 이동 구간은 0–2초다. board/drop/car는 승객 ID로 조회하며 해당 이벤트가 없으면 키가 없다.
 
-실행 검수에서 Gymnasium check_env와 단위·통합 테스트 5개가 통과했다. 예비 학습의 16개 환경에서 행동과 리셋을 확인했다. verify.py는 900회 전부의 승객 시각·층, 수송 인원·정원, 이동층수와 대기 지표를 독립 계산해 일치 여부를 확인한다. PowerPoint에서 전체를 PDF로 출력해 매 장의 텍스트·표 셀을 원본과 대조하고 렌더링한 한글·차트·표를 확인했다. MP4는 11초 전체 디코딩 및 실제 프레임으로 점검했다. 대본은 각 장의 노트와 같은 원문으로 생성한다. 발표 문안은 이 실험 결과에 맞춰 작성했으므로 실험 조건을 변경하면 slides.py의 해석·사례 문구도 다시 검토한다.
+실행 검수에서 Gymnasium check_env와 단위·통합 테스트 5개가 통과했다. 예비 학습의 16개 환경에서 행동과 리셋을 확인했다. verify.py는 900회 전부의 승객 시각·층, 수송 인원·정원, 이동층수와 대기 지표를 독립 계산해 일치 여부를 확인한다. PowerPoint에서 전체를 PDF로 출력해 매 장의 텍스트·표 셀을 원본과 대조하고 렌더링한 한글·차트·표를 확인했다. MP4는 23초 전 구간을 디코딩하고, 시뮬레이션 시각 37초·39초·63초의 프레임을 나란히 확인했다. 2장에 삽입된 영상과 별도 MP4의 바이트 일치 및 자동 재생 설정도 검사했다. 대본은 각 장의 노트와 같은 원문으로 생성한다. 발표 문안은 이 실험 결과에 맞춰 작성했으므로 실험 조건을 변경하면 slides.py의 해석·사례 문구도 다시 검토한다.
