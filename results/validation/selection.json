@@ -1,0 +1,14 @@
+{
+  "rule": "Among positive lambda values minimize unboarded count, then mean record p95 over three scenarios and all training seeds on validation.",
+  "scores": {
+    "L3": {
+      "unboarded": 0.3333333333333333,
+      "p95": 79.70972222222218
+    },
+    "L1": {
+      "unboarded": 0.3611111111111111,
+      "p95": 86.01249999999995
+    }
+  },
+  "policy": "L3"
+}

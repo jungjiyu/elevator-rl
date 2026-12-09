@@ -1,0 +1,32 @@
+ActorCriticPolicy(
+  (features_extractor): SharedMLP(
+    (net): Sequential(
+      (0): Linear(in_features=42, out_features=128, bias=True)
+      (1): ReLU()
+      (2): Linear(in_features=128, out_features=128, bias=True)
+      (3): ReLU()
+    )
+  )
+  (pi_features_extractor): SharedMLP(
+    (net): Sequential(
+      (0): Linear(in_features=42, out_features=128, bias=True)
+      (1): ReLU()
+      (2): Linear(in_features=128, out_features=128, bias=True)
+      (3): ReLU()
+    )
+  )
+  (vf_features_extractor): SharedMLP(
+    (net): Sequential(
+      (0): Linear(in_features=42, out_features=128, bias=True)
+      (1): ReLU()
+      (2): Linear(in_features=128, out_features=128, bias=True)
+      (3): ReLU()
+    )
+  )
+  (mlp_extractor): MlpExtractor(
+    (policy_net): Sequential()
+    (value_net): Sequential()
+  )
+  (action_net): Linear(in_features=128, out_features=12, bias=True)
+  (value_net): Linear(in_features=128, out_features=1, bias=True)
+)
