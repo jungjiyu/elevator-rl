@@ -179,7 +179,7 @@ def build():
     script=(OUT/"script.md").read_text(encoding="utf8")
     entries=re.findall(r'^## (\d+)\. (.+)\n\n([^\n]+)\n\n([^\n]+)',script,re.M)
     titles=copy.TITLES
-    notes=[r[3] for r in entries]
+    notes=[cue+"\n\n"+body for _,_,cue,body in entries]
     pages=[]
     def slide(body,kind="",title=True):
         heading=f'<header><h2>{titles[len(pages)]}</h2></header>' if title else ''
