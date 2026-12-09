@@ -1,5 +1,13 @@
 # 장시간 대기 페널티는 어떤 수요에 도움이 되는가?
 
+**발표용 최신본**은 [오프라인 HTML 슬라이드](final/elevator.html)와 [HTML에서 직접 출력한 PDF](final/elevator.pdf)다. 본문 9장과 질의응답 부록 6장으로 구성했다. [15장 미리보기](final/html-preview.jpg)에서 구성을 확인할 수 있다.
+
+HTML 한 파일에 한글 글꼴과 23초 시연 영상이 들어 있다. Chrome에서 열어 방향키로 넘기고, `F`로 전체 화면, `N`으로 현재 장의 대본을 표시한다. PDF 2장은 39초 시점의 두 화면과 승객의 실제 호출·탑승 시각을 보여준다. 청중에게 화면을 공유할 때는 별도의 [발표 대본](final/script.md)도 사용할 수 있다.
+
+HTML과 PDF를 다시 만들려면 저장소 루트에서 `.\.venv\Scripts\python html_deck.py`를 실행한다. 설치된 Chrome과 requirements.txt의 Playwright를 사용한다. 레이아웃은 deck/layout.html, 그래프와 데이터 연결은 html_deck.py에 있다. [Wanted Sans](https://github.com/wanteddev/wanted-sans)는 [SIL OFL](deck/fonts/OFL.txt)에 따라 함께 배포한다.
+
+### 이전 PowerPoint 판
+
 한국어 최종발표 **본문 9장 · 부록 6장 · 약 5분 23초(영상 포함)**. [새 발표용 PowerPoint](final/elevator-final.pptx)의 2장에 23초짜리 [MP4](final/demo.mp4)를 내장했다. 슬라이드 쇼에서 자동 재생되며 영상만 따로 열 수도 있다. [페이지별 대본](final/script.md)과 발표자 노트에는 같은 원고를 담았다. 팀명·발표자는 표지에서 수정한다. [전체 렌더링 PDF](final/presentation.pdf) · [슬라이드 한눈에 보기](final/rendered/overview.jpg) · [탑승 시점 프레임 비교](final/rendered/video-comparison.jpg)
 
 파란 테두리와 흰 바탕, 중앙 제목, 얇은 구분선은 [지정한 Canva 템플릿](https://www.canva.com/ko_kr/templates/EAHEJyBPbO0/)의 구성을 참고했다. 도식·표·그래프는 PowerPoint에서 편집할 수 있다. 영상은 양쪽에서 같은 파란 승객을 추적하며 탑승 전후에는 공통 시계를 느리게 재생한다.

@@ -8,3 +8,4 @@ python-pptx==1.0.2
 imageio-ffmpeg==0.8.2
 PyMuPDF==2.2
 pywin32==306; sys_platform == "win32"
+playwright==1.65.3

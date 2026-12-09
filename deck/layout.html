@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엘리베이터 배차의 대기시간과 공정성</title>
+<style>
+@font-face{font-family:Wanted;src:url("data:font/woff2;base64,@@FONT@@") format("woff2");font-weight:100 1000;font-style:normal;font-display:block}
+:root{--blue:#2454dc;--deep:#15223b;--mid:#516077;--pale:#edf3ff;--line:#d8e1ed;--paper:#fff;--ice:#f5f8fc}
+*{box-sizing:border-box}
+body{margin:0;background:#161d2c;color:var(--deep);font-family:Wanted,sans-serif;font-weight:480;word-break:keep-all;line-height:1.35;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#viewport{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden}
+main{width:1280px;height:720px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--scale,1))}
+.slide{position:relative;isolation:isolate;display:none;width:1280px;height:720px;padding:52px 72px 48px;background:white;overflow:hidden}
+.slide.current{display:block}
+.slide:not(.cover)::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:var(--blue)}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,strong,b{font-weight:760}
+h1,h2,h3{letter-spacing:-.05em}
+h2{font-size:52px;line-height:1.15;letter-spacing:-.055em}
+h3{font-size:30px}
+p{font-size:25px;letter-spacing:-.025em}
+.meta{font-size:19px;color:var(--mid);font-weight:530;letter-spacing:-.015em}
+em{font-style:normal;color:var(--blue)}
+header{margin-bottom:32px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:Wanted,sans-serif;fill:var(--deep);letter-spacing:-.025em}
+svg .soft{fill:var(--mid)}svg .blue{fill:var(--blue)}
+.cover{padding:0;background:#f9fbff}
+.cover-info{position:absolute;left:74px;top:79px}
+.cover-info p{font-size:25px;font-weight:640}
+.cover h1{font-size:79px;line-height:1.17;letter-spacing:-.048em;margin-top:90px;font-weight:760}
+.cover-question{margin-top:34px;font-size:28px!important;font-weight:480!important;line-height:1.55}
+.cover-credits{position:absolute;bottom:65px;left:74px;font-size:20px;color:var(--mid)}
+.cover-art{position:absolute;right:0;top:0;width:440px;height:720px;background:var(--blue)}
+.cover-art svg{height:100%}
+.foot{position:absolute;bottom:39px;left:72px;right:72px;font-size:18px;color:var(--mid);font-weight:525;letter-spacing:-.015em}
+.grid2{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:68px}
+.diagram{background:var(--ice);border-radius:20px;padding:12px 24px}
+.rules{display:grid;gap:28px}
+.rules h3{font-size:34px;color:var(--blue);margin-bottom:8px}
+.rules p{font-size:23px;color:var(--mid);line-height:1.45}
+.rule-line{border-top:1px solid var(--line);padding-top:25px}
+.large{font-size:94px;letter-spacing:-.07em;font-weight:780;line-height:1.04}
+.large small,.hero small{font-size:.44em;letter-spacing:-.045em;margin-left:.09em}
+.facts{font-size:29px;line-height:1.55;margin-top:22px}
+.scenarios{display:grid;grid-template-columns:repeat(3,1fr);gap:23px;margin-top:55px}
+.scenarios article{background:var(--ice);border-radius:18px;padding:23px 17px 18px}
+.scenarios h3,.scenarios p{margin-left:9px}
+.scenarios h3{font-size:33px;color:var(--blue)}
+.scenarios p{font-size:22px;margin-top:7px;color:var(--mid)}
+.scenarios svg{margin-top:18px}
+.legend{display:flex;align-items:center;gap:25px;font-size:21px;font-weight:600}
+.key{display:inline-block;width:17px;height:17px;border-radius:4px;margin-right:8px;vertical-align:-1px}
+.charthead{display:flex;align-items:center;justify-content:space-between;margin:21px 0 8px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:55px;margin:65px 0 0}
+.compare article{padding:12px 0 0;border-top:3px solid var(--blue)}
+.compare h3{font-size:30px;margin:18px 0 32px}
+.compare .pair{display:grid;grid-template-columns:1fr 27px 1fr;align-items:end;gap:7px}
+.compare .pair span{font-size:19px;color:var(--mid);font-weight:580}
+.compare .pair b{display:block;font-size:73px;letter-spacing:-.07em;font-weight:730;line-height:1.23}
+.compare .pair b small{font-size:24px}
+.compare i{font-style:normal;color:var(--mid);font-size:27px;margin-bottom:25px}
+.compare p{margin-top:37px;font-size:24px}
+.bluebox{background:var(--blue);color:white;border-radius:18px;padding:48px 52px}
+.bluebox .hero{font-weight:780;font-size:103px;letter-spacing:-.07em;line-height:1.1;margin:4px 0 0}
+.bluebox p{font-size:26px;font-weight:580}
+.conclusion{display:grid;grid-template-columns:1.04fr 1fr;gap:43px;align-items:center;margin:62px 0 42px}
+.conclusion .rules{gap:20px}
+.conclusion strong{font-size:42px}
+.result-line{border-top:1px solid var(--line);padding-top:25px;font-weight:560;font-size:27px}
+.movie header{margin-bottom:0}
+.movie video{width:100%;height:100%;object-fit:contain;display:block}
+.movie-box{position:absolute;left:145px;right:145px;top:128px;bottom:34px;overflow:hidden}
+.print-only{display:none}
+.print-case{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.print-case article{background:var(--ice);border-radius:18px;padding:28px 30px}
+.print-case img{width:100%;margin:18px 0;border-radius:6px}
+.print-case strong{font-size:65px;font-weight:760;letter-spacing:-.065em}
+.print-case p{font-size:22px;color:var(--mid)}
+.appendix h2{font-size:42px}
+.appendix header{margin-bottom:24px}
+.appendix table{width:100%;border-collapse:collapse;font-size:22px;margin-top:24px}
+.appendix th{background:var(--pale);color:#234eb5;font-weight:720}
+.appendix th,.appendix td{padding:15px 13px;text-align:center;border-bottom:1px solid var(--line)}
+.appendix td:first-child{font-weight:670}
+.appendix .dense th,.appendix .dense td{padding:8px 12px;font-size:20px}
+.appendix .settings td:nth-child(2){text-align:left}
+.appendix .comment{margin-top:32px;font-size:24px;color:var(--mid)}
+nav{position:fixed;z-index:5;right:16px;bottom:12px;background:#16233bef;color:white;display:flex;align-items:center;gap:3px;padding:6px 10px;border-radius:14px;opacity:0;transition:opacity .2s}
+nav:focus-within,nav:hover,body.controls nav{opacity:1}
+nav button{background:none;color:white;border:0;cursor:pointer;padding:6px 10px;font:600 16px Wanted,sans-serif}
+nav output{font-size:14px;padding:0 7px}
+#note{display:none;position:fixed;z-index:4;bottom:72px;left:8vw;right:8vw;max-height:55vh;overflow:auto;background:#15223bf5;border-radius:16px;padding:28px;color:white;font-size:clamp(15px,2vw,27px);line-height:1.6;box-shadow:0 8px 36px #0003}
+#note.open{display:block}
+@media print{
+ @page{size:1280px 720px;margin:0}
+ html,body,#viewport,main{margin:0;padding:0;position:static;display:block;width:1280px;height:auto;background:white;transform:none;overflow:visible}
+ .slide,.slide.current{display:block;break-after:page;break-inside:avoid}.slide:last-child{break-after:auto}
+ nav,#note,.screen-only{display:none!important}.print-only{display:block}
+}
+</style>
+</head>
+<body>
+<div id="viewport"><main>@@SLIDES@@</main></div>
+<nav aria-label="발표 도구"><button id="prev" title="이전 장 (←)">←</button><output></output><button id="next" title="다음 장 (→)">→</button><button id="notes" title="발표자 대본 (N)">대본</button><button id="full" title="전체 화면 (F)">전체 화면</button></nav>
+<aside id="note" aria-live="polite"></aside>
+<script type="application/json" id="script-data">@@NOTES@@</script>
+<script>
+const pages=Array.from(document.querySelectorAll('.slide')),script=JSON.parse(document.querySelector('#script-data').textContent);
+const note=document.querySelector('#note'),movie=document.querySelector('video');
+let at=-1,timer;
+function size(){document.documentElement.style.setProperty('--scale',Math.min(innerWidth/1280,innerHeight/720));}
+function show(index){
+ const n=Math.max(0,Math.min(pages.length-1,index));
+ if(n===at)return;
+ if(at===1)movie.pause();
+ at=n;pages.forEach((p,i)=>p.classList.toggle('current',i===at));
+ note.textContent=script[at];document.querySelector('output').textContent=(at+1)+' / '+pages.length;
+ history.replaceState(null,'','#'+(at+1));
+ if(at===1){movie.currentTime=0;movie.play().catch(()=>{});}
+}
+function toggleNote(){note.classList.toggle('open');}
+function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}
+document.querySelector('#prev').onclick=()=>show(at-1);
+document.querySelector('#next').onclick=()=>show(at+1);
+document.querySelector('#notes').onclick=toggleNote;document.querySelector('#full').onclick=fullscreen;
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){if(e.target.tagName==='BUTTON'&&e.key===' ')return;e.preventDefault();show(at+1);}
+ else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();show(at-1);}
+ else if(e.key==='Home')show(0);else if(e.key==='End')show(pages.length-1);
+ else if(e.key.toLowerCase()==='n')toggleNote();else if(e.key.toLowerCase()==='f')fullscreen();
+ else if(e.key==='Escape')note.classList.remove('open');
+});
+addEventListener('pointermove',()=>{document.body.classList.add('controls');clearTimeout(timer);timer=setTimeout(()=>document.body.classList.remove('controls'),1700);});
+let startX;
+addEventListener('touchstart',e=>{startX=e.changedTouches[0].clientX;},{passive:true});
+addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>60)show(at+(dx<0?1:-1));},{passive:true});
+addEventListener('resize',size);size();show((Number(location.hash.slice(1))||1)-1);
+</script>
+<!-- Font license
+@@LICENSE@@
+-->
+</body>
+</html>
