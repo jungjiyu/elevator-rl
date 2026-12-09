@@ -103,7 +103,7 @@ nav output{font-size:14px;padding:0 7px}
 </head>
 <body>
 <div id="viewport"><main>@@SLIDES@@</main></div>
-<nav aria-label="발표 도구"><button id="prev" title="이전 장 (←)">←</button><output></output><button id="next" title="다음 장 (→)">→</button><button id="notes" title="발표자 대본 (N)">대본</button><button id="full" title="전체 화면 (F)">전체 화면</button></nav>
+<nav aria-label="발표 도구"><button id="prev" title="이전 장 (←)">←</button><output></output><button id="next" title="다음 장 (→)">→</button><button id="full" title="전체 화면 (F)">전체 화면</button></nav>
 <aside id="note" aria-live="polite"></aside>
 <script type="application/json" id="script-data">@@NOTES@@</script>
 <script>
@@ -124,7 +124,7 @@ function toggleNote(){note.classList.toggle('open');}
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}
 document.querySelector('#prev').onclick=()=>show(at-1);
 document.querySelector('#next').onclick=()=>show(at+1);
-document.querySelector('#notes').onclick=toggleNote;document.querySelector('#full').onclick=fullscreen;
+document.querySelector('#full').onclick=fullscreen;
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){if(e.target.tagName==='BUTTON'&&e.key===' ')return;e.preventDefault();show(at+1);}
