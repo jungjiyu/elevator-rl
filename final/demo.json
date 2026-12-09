@@ -1,0 +1,23 @@
+{
+  "record": 202019,
+  "scene": "surge",
+  "seed": 11,
+  "weight": 3,
+  "pid": 8,
+  "row": [
+    8,
+    36,
+    3,
+    2
+  ],
+  "boards": [
+    62,
+    38
+  ],
+  "drops": [
+    66,
+    42
+  ],
+  "start": 30,
+  "stop": 70
+}
