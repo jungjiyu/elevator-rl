@@ -1,5 +1,7 @@
 # 장시간 대기 페널티는 어떤 수요에 도움이 되는가?
 
+**[온라인 발표 바로가기](https://jungjiyu.github.io/elevator-rl/)** · [GitHub 저장소](https://github.com/jungjiyu/elevator-rl)
+
 **발표용 최신본**은 [오프라인 HTML 슬라이드](final/elevator.html)와 [HTML에서 직접 출력한 PDF](final/elevator.pdf)다. 본문 9장과 질의응답 부록 6장으로 구성했다. [15장 미리보기](final/html-preview.jpg)에서 구성을 확인할 수 있다.
 
 HTML 한 파일에 한글 글꼴과 23초 시연 영상이 들어 있다. Chrome에서 열어 방향키로 넘기고, `F`로 전체 화면, `N`으로 현재 장의 대본을 표시한다. PDF 2장은 39초 시점의 두 화면과 승객의 실제 호출·탑승 시각을 보여준다. 청중에게 화면을 공유할 때는 별도의 [발표 대본](final/script.md)도 사용할 수 있다.
