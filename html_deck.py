@@ -181,9 +181,13 @@ def cropped_frame(side):
 
 def build():
     script=(OUT/"script.md").read_text(encoding="utf8")
-    entries=re.findall(r'^## (\d+)\. (.+)\n\n([^\n]+)\n\n([^\n]+)',script,re.M)
+    sections=re.split(r'^## \d+\. ',script,flags=re.M)[1:]
     titles=copy.TITLES
-    notes=[cue+"\n\n"+body for _,_,cue,body in entries]
+    notes=[]
+    for title,section in zip(titles,sections,strict=True):
+        heading,body=section.strip().split("\n\n",1)
+        assert heading==title and body.strip()
+        notes.append(body.strip())
     pages=[]
     def slide(body,kind="",title=True):
         heading=f'<header><h2>{titles[len(pages)]}</h2></header>' if title else ''
