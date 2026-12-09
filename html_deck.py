@@ -22,6 +22,10 @@ SCENES = {"uniform":"균등", "commute":"출근형", "surge":"무작위 급증"}
 POLICIES = {"Near":copy.NEAREST, "L0":"PPO A", "L3":"PPO B"}
 
 
+def screen_lines(value):
+    return "<br>".join(html.escape(line) for line in value.splitlines())
+
+
 def encoded(raw):
     return base64.b64encode(raw).decode("ascii")
 
@@ -204,31 +208,31 @@ def build():
     slide('<div class="movie-box screen-only"><video controls playsinline muted preload="auto" poster="data:image/jpeg;base64,'+
           encoded((OUT/"rendered/video-frame.jpg").read_bytes())+'"><source type="video/mp4" src="data:video/mp4;base64,'+
           encoded((OUT/"demo.mp4").read_bytes())+'"></video></div><p class="meta screen-only" style="position:absolute;bottom:5px;left:0;right:0;text-align:center">'+copy.DEMO_TIMES+'</p><div class="print-only"><div class="print-case">'+print_panels+
-          '</div>'+foot('두 화면 모두 시뮬레이션 시작 후 39초의 4층 모습이다.　·　승객 8번, 호출 급증 기록 202019, 학습 시드 11')+'</div>',"movie")
+          '</div>'+foot('4층 승강장 · 시뮬레이션 시각 39초　·　승객 8번, 호출 급증 기록 202019, 학습 시드 11')+'</div>',"movie")
     slide('<div class="grid2"><figure class="diagram">'+elevation([0,4],{3:1})+'</figure><div class="rules">'
           +''.join(f'<div class="{"" if i==0 else "rule-line"}"><h3>{key}</h3><p>{msg}</p></div>'
                    for i,(key,msg) in enumerate(copy.RULES))+'</div></div>')
-    slide(meta(copy.EXPENSE)+reward()+foot("PPO A는 대기 1초당 비용이 1이다. PPO B는 12초를 넘겨 기다린 시간에 추가 비용을 부과한다(A는 λ=0, B는 λ=3)."))
-    slide(demand_plots(json.loads((RESULTS/"calls.json").read_text()))+foot(copy.SCENARIO_AXES+" 수요 유형마다 승객 24명의 기록 한 개를 표시했다."))
-    slide('<div class="charthead">'+meta(copy.P95_LABEL)+legend(POLICIES.values())+'</div>'+results_chart(means)+foot(copy.NEAREST_DEFINITION+" 수요별 기록 30개의 평균이며, PPO는 각 기록에서 학습 시드 3개의 결과를 먼저 평균했다."))
+    slide(meta(copy.EXPENSE)+reward()+foot("기본 대기 비용　승객당 초당 1 · 12초 초과분의 추가 가중치　PPO A는 λ=0, PPO B는 λ=3"))
+    slide(demand_plots(json.loads((RESULTS/"calls.json").read_text()))+foot(copy.SCENARIO_AXES+" · 수요별 호출 기록 1개, 기록당 승객 24명"))
+    slide('<div class="charthead">'+meta(copy.P95_LABEL)+legend(POLICIES.values())+'</div>'+results_chart(means)+foot(copy.NEAREST_DEFINITION+" · 수요별 호출 기록 30개 평균 (PPO는 기록별 학습 시드 3개 평균)"))
     def pair(title,a,b,unit,caption):
         return f'<article><h3>{title}</h3><div class="pair"><div><span>PPO A</span><b>{a}<small>{unit}</small></b></div><i>→</i><div><span>PPO B</span><b><em>{b}</em><small>{unit}</small></b></div></div><p>{caption}</p></article>'
-    slide('<div class="compare">'+pair('대기시간의 95백분위수(P95)','79.2','68.7','초','PPO B의 P95가 PPO A보다 약 10초 짧다.')+pair(copy.LONG_LABEL,'11.89','11.84','명',copy.LONG_RESULT)+'</div>'+foot("호출 급증 수요 · 기록당 승객 24명 · 호출 기록 30개와 학습 시드 3개의 평균"))
-    slide('<div class="grid2"><figure class="diagram">'+elevation([0,0],{4:5})+'</figure><div><p class="meta">평가 종료 시각</p><p class="large"><em>480</em><small>초</small></p><p class="facts">두 호기 모두 1층에 있었고,<br>5층 승객 5명은 탑승하지 못했다.</p></div></div>'+foot("PPO B · 호출 급증 기록 202028, 학습 시드 37 · 승객 24명 중 19명이 목적층에서 하차"))
-    slide('<div class="conclusion"><div class="bluebox"><p>호출 급증 시 대기시간 P95</p><div class="hero">−10.4<small>초</small></div></div><div class="rules"><p>평균 대기시간　<strong>−1.38초</strong></p><p>총 이동 층수　<strong>−9.82층</strong></p><p class="meta">호출 기록별 차이(PPO B − PPO A)의 평균</p></div></div><p class="result-line">세 수요 유형 모두 <em>최근접 배차</em>의 평균 대기시간과 P95가 가장 짧았다.</p>')
+    slide('<div class="compare">'+pair('대기시간의 95백분위수(P95)','79.2','68.7','초','PPO A 대비 PPO B의 P95 약 10초 감소')+pair(copy.LONG_LABEL,'11.89','11.84','명',copy.LONG_RESULT)+'</div>'+foot("호출 급증 수요 · 기록당 승객 24명 · 호출 기록 30개와 학습 시드 3개의 평균"))
+    slide('<div class="grid2"><figure class="diagram">'+elevation([0,0],{4:5})+'</figure><div><p class="meta">평가 종료 시각</p><p class="large"><em>480</em><small>초</small></p><p class="facts">'+screen_lines(copy.FAILURE)+'</p></div></div>'+foot("PPO B · 호출 급증 기록 202028, 학습 시드 37 · 승객 24명 중 19명이 목적층에서 하차"))
+    slide('<div class="conclusion"><div class="bluebox"><p>호출 급증 시 대기시간 P95</p><div class="hero">−10.4<small>초</small></div></div><div class="rules"><p>평균 대기시간　<strong>−1.38초</strong></p><p>총 이동 층수　<strong>−9.82층</strong></p><p class="meta">호출 기록별 차이(PPO B − PPO A)의 평균</p></div></div><p class="result-line">'+screen_lines(copy.CONCLUSION).replace(copy.NEAREST, '<em>'+copy.NEAREST+'</em>')+'</p>')
     slide(table(["항목","공통 설정"],[["신경망 구조","입력 42차원 → 공유 은닉층 128–128(ReLU) → 정책 출력 6+6개, 가치 출력 1개"],["최적화","학습률 0.0003 · 할인율 γ=0.99 · GAE λ=0.95 · 학습 보상은 원래 보상의 1/50"],["업데이트","환경 16개 × 128스텝 · 업데이트당 2,048스텝 · 배치 크기 64 · 4에포크"],["학습량","λ=0, 1, 3 · 학습 시드 11, 23, 37 · 모델당 32,768스텝 · 총 294,912스텝"],["검증과 평가","수요별 호출 기록 수는 검증용 8개, 평가용 30개 · 기록당 승객 24명"],["종료 조건","훈련은 96스텝에서 종료 · 평가는 전원 하차 시 또는 480초 경과 시 종료"]],"settings"),"appendix")
-    slide('<div class="charthead">'+meta("에피소드별 누적 보상(배율 적용 전) · 학습 시드 3개 평균")+legend(["λ = 0","λ = 1","λ = 3"])+'</div>'+learning_curve()+foot("가로축은 PPO 업데이트 횟수이며 1회는 2,048스텝이다. λ에 따라 같은 대기시간에 부과하는 비용이 달라진다."),"appendix")
+    slide('<div class="charthead">'+meta("에피소드별 누적 보상(배율 적용 전) · 학습 시드 3개 평균")+legend(["λ = 0","λ = 1","λ = 3"])+'</div>'+learning_curve()+foot(screen_lines(copy.CURVE_AXES)),"appendix")
     val=pd.read_csv(BASE/"results/validation/episodes.csv").groupby("policy").mean(numeric_only=True)
     slide(meta("수요별 검증 기록 8개, 평가 기록 30개 · 학습 시드 3개 평균 · 오른쪽 세 열은 평가 대기시간 P95")+
           table(["λ","검증 미탑승자 (명)","검증 P95 (초)","균등 P95 (초)","출근형 P95 (초)","급증 P95 (초)"],[
           [w,f"{val.loc[k,'unboarded']:.2f}",f"{val.loc[k,'p95']:.1f}"]+[f"{means.loc[(sc,k),'p95']:.1f}" for sc in SCENES]
-          for w,k in [(0,"L0"),(1,"L1"),(3,"L3")]])+'<p class="comment">양의 가중치 중 검증 기록당 미탑승자가 가장 적은 <em>λ=3</em>을 선택했다. 동률이면 검증 P95가 낮은 후보를 택한다.</p>'+foot("호출 급증 시 PPO B의 대기시간 P95　·　학습 시드 11에서 66.3초, 23에서 53.8초, 37에서 86.1초"),"appendix")
+          for w,k in [(0,"L0"),(1,"L1"),(3,"L3")]])+'<p class="comment">'+screen_lines(copy.WEIGHT_CHOICE).replace('λ = 3','<em>λ = 3</em>')+'</p>'+foot("호출 급증 시 PPO B의 대기시간 P95　·　학습 시드 11에서 66.3초, 23에서 53.8초, 37에서 86.1초"),"appendix")
     rows=[]
     for sc in SCENES:
         for k,label in POLICIES.items():
             r=means.loc[(sc,k)]
             rows.append([SCENES[sc],label]+[f"{r[v]:.{p}f}" for v,p in [("mean",1),("p95",1),("maximum",1),("gini",3),("distance",1),("done",2)]])
-    slide(meta("수요별 호출 기록 30개 평균(PPO는 학습 시드 3개). 완료 인원은 승객 24명 중 목적층에서 하차한 인원이다.")+
+    slide(meta(screen_lines(copy.SUMMARY_SCOPE))+
           table(["수요","정책","평균 대기(초)","P95(초)","최대 대기(초)","대기시간 지니계수","이동(층)","완료(명)"],rows,"dense"),"appendix")
     delta=pd.read_csv(RESULTS/"paired.csv").query("comparison=='L3-L0'")
     rows=[]
@@ -241,12 +245,12 @@ def build():
         rows.append(row)
     slide(meta("PPO B − PPO A · 호출 기록별 차이의 평균 ± 표본 표준편차")+
           table(["수요","P95 (초)","평균 대기 (초)","총 이동 층수 (층)","대기 12초 초과 (명)"],rows)+
-          '<p class="comment">호출 급증 기록 30개 중 <em>14개</em>에서 PPO B의 대기시간 P95가 PPO A보다 짧았다.</p>'+foot("각 호출 기록에서 학습 시드 3개의 평균을 구한 뒤 두 정책의 차이를 계산했다."),"appendix")
+          '<p class="comment">'+screen_lines(copy.PAIRED_RESULT).replace('14건','<em>14건</em>')+'</p>'+foot(screen_lines(copy.PAIRED_METHOD)),"appendix")
     rows=[]
     for k,label in [("Near",copy.NEAREST),("L0","PPO A"),("L1","PPO (λ=1)"),("L3","PPO B")]:
         g=df[df.policy==k]
         rows.append([label,f"{int(g.cut.sum())} / {len(g)}",int(g.unboarded.sum()),int(g.onboard.sum()),f"{int(g.censored_wait.sum()):,}"])
-    slide(table(["정책","480초 도달 / 전체 실행 (회)","미탑승자 (명)","차내 승객 (명)","미탑승자 대기시간 합 (초)"],rows)+foot("인원과 대기시간은 전체 평가 실행의 합계다. 미탑승 승객의 대기시간은 호출 시각부터 평가 종료 시각까지로 계산했다."),"appendix")
+    slide(table(["정책","480초 도달 / 전체 실행 (회)","미탑승자 (명)","차내 승객 (명)","미탑승자 대기시간 합 (초)"],rows)+foot("전체 평가 실행 합계 · 미탑승자 대기시간은 호출 시각부터 평가 종료 시각까지"),"appendix")
     assert len(pages)==len(notes)==15
     template=(BASE/"deck/layout.html").read_text(encoding="utf8")
     for token,value in {"FONT":encoded((FONT/"WantedSansVariable.woff2").read_bytes()),"LICENSE":(FONT/"OFL.txt").read_text(encoding="utf8"),"SLIDES":"\n".join(pages),"NOTES":json.dumps(notes,ensure_ascii=False)}.items():
