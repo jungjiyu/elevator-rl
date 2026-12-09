@@ -203,7 +203,7 @@ def build():
     slide('<div class="cover-art">'+cover_art()+'</div><div class="cover-info"><p>강화학습 기말 프로젝트</p>'
           f'<h1>{copy.COVER_LINES[0]}<br><em>{copy.COVER_LINES[1]}</em></h1>'
           f'<p class="cover-question">{copy.SUBTITLE}</p></div>'
-          '<p class="cover-credits">팀명 [입력]　 ·　 발표자 및 팀원 [입력]</p>',"cover",False)
+          f'<p class="cover-credits">{copy.COVER_CREDITS}</p>',"cover",False)
     print_panels=''
     for side,(policy,board) in enumerate(zip(("PPO A","PPO B"),case["boards"])):
         wait=board-case["row"][1]

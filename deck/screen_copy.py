@@ -1,6 +1,7 @@
 """Audience-facing terminology shared by both slide renderers, separate from the script."""
 
 COVER_LINES = ("강화학습 기반", "엘리베이터 배차")
+COVER_CREDITS = "20211232 허광민, 20231073 정지유"
 SUBTITLE = "보상 설계에 따른 대기 효율과 승객 간 대기시간 격차 분석"
 TITLES = (
     " ".join(COVER_LINES),
