@@ -5,11 +5,11 @@
 <details>
 <summary>프로젝트 상세 보기</summary>
 
-**발표용 최신본**은 [오프라인 HTML 슬라이드](final/elevator.html)와 [HTML에서 직접 출력한 PDF](final/elevator.pdf)다. 본문 9장과 질의응답 부록 6장으로 구성했다. [15장 미리보기](final/html-preview.jpg)에서 구성을 확인할 수 있다.
+발표 자료는 본문 9장, 질의응답 부록 6장, 마지막 장인 ‘팀원별 역할 및 기여 내역’까지 총 16장이다. [오프라인 HTML](final/elevator.html) · [발표 자료 PDF](final/elevator.pdf) · [16장 미리보기](final/html-preview.jpg)
 
 HTML 한 파일에 한글 글꼴과 23초 시연 영상이 들어 있다. Chrome에서 열어 방향키로 넘기고, `F`로 전체 화면, `N`으로 현재 장의 대본을 표시한다. PDF 2장은 39초 시점의 두 화면과 승객의 실제 호출·탑승 시각을 보여준다. 청중에게 화면을 공유할 때는 별도의 [발표 대본](final/script.md)도 사용할 수 있다.
 
-HTML과 PDF를 다시 만들려면 저장소 루트에서 `.\.venv\Scripts\python html_deck.py`를 실행한다. 설치된 Chrome과 requirements.txt의 Playwright를 사용한다. 레이아웃은 deck/layout.html, 그래프와 데이터 연결은 html_deck.py에 있다. [Wanted Sans](https://github.com/wanteddev/wanted-sans)는 [SIL OFL](deck/fonts/OFL.txt)에 따라 함께 배포한다.
+PDF와 미리보기는 저장소 루트에서 `.\.venv\Scripts\python html_deck.py --pdf-only`로 갱신한다. 이 명령은 팀원이 마지막 장을 추가한 `final/elevator.html`을 Chrome으로 열어 그대로 출력한다. 기존 15장을 생성하는 코드는 `html_deck.py`와 `deck/layout.html`에 있다. [Wanted Sans](https://github.com/wanteddev/wanted-sans)는 [SIL OFL](deck/fonts/OFL.txt)에 따라 함께 배포한다.
 
 ### 이전 PowerPoint 판
 

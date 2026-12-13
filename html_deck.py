@@ -1,5 +1,6 @@
 """Generate an offline HTML presentation and print it to PDF with Chromium."""
 from deck import screen_copy as copy
+import argparse
 import base64
 import html
 import json
@@ -264,11 +265,12 @@ def build():
     return target,titles
 
 
-def export(target,titles):
+def export(target):
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel="chrome")
         page=browser.new_page(viewport={"width":1280,"height":720},offline=True)
         page.goto(target.as_uri())
+        titles=page.locator("section.slide").evaluate_all("slides => slides.map(s => s.getAttribute('aria-label'))")
         page.evaluate("document.fonts.ready")
         assert page.evaluate("document.fonts.check('700 32px Wanted','대기시간')")
         client=page.context.new_cdp_session(page)
@@ -290,7 +292,7 @@ def export(target,titles):
         browser.close()
     doc=pymupdf.open(OUT/"elevator.pdf")
     assert len(doc)==len(titles)
-    preview=Image.new("RGB",(1200,5*239),"#d8e1ed")
+    preview=Image.new("RGB",(1200,((len(doc)+2)//3)*239),"#d8e1ed")
     for i,page in enumerate(doc):
         words="".join(page.get_text().split())
         assert "".join(titles[i].split()) in words,(i+1,words[:140])
@@ -308,4 +310,8 @@ def export(target,titles):
 
 
 if __name__=="__main__":
-    export(*build())
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pdf-only",action="store_true",help="Print the existing final/elevator.html, including manually added slides.")
+    args=parser.parse_args()
+    target=OUT/"elevator.html" if args.pdf_only else build()[0]
+    export(target)
